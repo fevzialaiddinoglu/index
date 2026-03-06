@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+    <title>Gorev Dunyasi - Sertifika Sistemli</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;700;900&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <style>
+        body { font-family: 'Spline Sans', sans-serif; -webkit-tap-highlight-color: transparent; overflow: hidden; }
+        .page { display: none; height: 100vh; overflow-y: auto; padding-bottom: 140px; }
+        .page.active { display: flex; flex-direction: column; }
+        #admin-modal, #name-modal, #alarm-overlay { display: none; position: fixed; inset: 0; z-index: 500; align-items: center; justify-content: center; padding: 1.5rem; background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(8px); }
+        #admin-modal.open, #name-modal.open, #alarm-overlay.open { display: flex; }
+        .emoji-btn.selected, .tree-btn.selected { border-color: #3b82f6; background: #eff6ff; transform: scale(1.05); }
+        #draw-canvas { touch-action: none; background: white; cursor: crosshair; border-radius: 2rem; border: 2px solid #e2e8f0; }
+        #forest-bg { position: absolute; bottom: 100px; left: 0; right: 0; height: 80px; display: flex; flex-wrap: wrap-reverse; align-content: flex-start; justify-content: center; gap: 4px; padding: 5px; pointer-events: none; z-index: 10; opacity: 0.6; }
+        .planted-tree { font-size: 20px; animation: popTree 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes popTree { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+
+    <div class="max-w-md mx-auto bg-white h-screen shadow-2xl relative overflow-hidden">
+        
+        <div id="forest-bg"></div>
+
+        <section id="tasks-page" class="page active">
+            <div class="bg-blue-600 p-6 text-center text-white rounded-b-[3rem] shadow-lg shrink-0 relative z-20">
+                <div onclick="initAdminCounter()" id="user-avatar-display" class="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-2 border-2 border-white/50 cursor-pointer text-4xl shadow-inner active:scale-95 transition-transform">👤</div>
+                <h1 id="app-title" class="text-lg font-bold uppercase tracking-tight">Gorev Dunyasi</h1>
+            </div>
+            <div class="p-4 relative z-20">
+                <div class="bg-slate-900 p-4 rounded-[2rem] flex justify-between items-center mb-4 shadow-xl border border-blue-500/30">
+                    <div><p class="text-[10px] uppercase font-bold text-blue-400 tracking-widest">Toplam Puan</p><p class="text-3xl font-black text-white global-points">0</p></div>
+                    <span class="material-symbols-outlined text-4xl text-blue-400">stars</span>
+                </div>
+                <div class="space-y-2" id="task-list"></div>
+            </div>
+        </section>
+
+        <section id="draw-page" class="page">
+            <div class="p-4 flex flex-col h-full relative z-20">
+                <h2 class="text-xl font-bold mb-4 text-center">Sanat Atolyesi 🎨</h2>
+                <div class="flex-1 bg-white rounded-[2rem] relative overflow-hidden mb-4"><canvas id="draw-canvas"></canvas></div>
+                <div class="flex flex-col gap-3 p-3 bg-slate-100 rounded-3xl shrink-0">
+                    <div class="flex items-center justify-between">
+                        <div class="flex gap-2">
+                            <button onclick="setStroke('#EF4444')" class="w-8 h-8 rounded-full bg-red-500 border-2 border-white active:scale-90"></button>
+                            <button onclick="setStroke('#3B82F6')" class="w-8 h-8 rounded-full bg-blue-500 border-2 border-white active:scale-90"></button>
+                            <button onclick="setStroke('#000000')" class="w-8 h-8 rounded-full bg-black border-2 border-white active:scale-90"></button>
+                        </div>
+                        <button onclick="clearCanvas()" class="px-3 py-2 bg-white text-red-500 rounded-xl text-[10px] font-bold uppercase border active:bg-red-50">TEMİZLE</button>
+                    </div>
+                    <button onclick="saveDrawing()" class="w-full py-3 bg-blue-600 text-white rounded-xl font-bold text-xs uppercase shadow-md active:bg-blue-700">Kaydet</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="reminders-page" class="page">
+             <div class="p-6 relative z-20">
+                <h2 class="text-xl font-bold mb-4 text-center">Hatirlaticilar</h2>
+                <div class="bg-white p-5 rounded-[2rem] border border-slate-100 mb-4 shadow-sm">
+                    <input type="text" id="rem-title" placeholder="Ne hatirlatayim?" class="w-full mb-3 p-3 rounded-xl border-none font-bold text-sm bg-slate-50 outline-none">
+                    <div class="flex gap-2 mb-3">
+                        <input type="date" id="rem-date" class="w-1/2 p-2 rounded-xl border-none text-[10px] font-bold bg-slate-50 outline-none">
+                        <input type="time" id="rem-time" class="w-1/2 p-2 rounded-xl border-none text-[10px] font-bold bg-slate-50 outline-none">
+                    </div>
+                    <button onclick="addReminder()" class="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold text-xs uppercase shadow-md active:bg-indigo-700">EKLE</button>
+                </div>
+                <div id="reminders-list" class="space-y-2 text-black"></div>
+            </div>
+        </section>
+
+        <section id="timer-page" class="page">
+            <div class="p-6 text-center flex-1 flex flex-col justify-center relative z-20">
+                <h2 class="text-xl font-bold mb-4">Odaklanma Zamani</h2>
+                <div id="tree-selector" class="grid grid-cols-3 gap-2 mb-4">
+                    <button onclick="selectTree(1800, '🍒')" class="tree-btn border-2 p-2 rounded-xl text-center active:scale-95" id="t-1800"><span class="text-2xl block">🍒</span><span class="text-[8px] font-bold">30 DK</span></button>
+                    <button onclick="selectTree(2700, '🍓')" class="tree-btn border-2 p-2 rounded-xl text-center active:scale-95" id="t-2700"><span class="text-2xl block">🍓</span><span class="text-[8px] font-bold">45 DK</span></button>
+                    <button onclick="selectTree(3600, '🍭')" class="tree-btn border-2 p-2 rounded-xl text-center active:scale-95" id="t-3600"><span class="text-2xl block">🍭</span><span class="text-[8px] font-bold">1 SAAT</span></button>
+                </div>
+                <div class="bg-white rounded-[3rem] p-8 mb-4 flex flex-col items-center border shadow-sm">
+                    <div id="tree-visual" class="text-7xl mb-4 transition-transform duration-200 scale-100">🪴</div>
+                    <div id="timer-display" class="text-5xl font-black text-slate-900 tracking-tighter">30:00</div>
+                </div>
+                <button id="timer-start" onclick="toggleTimer()" class="w-full py-4 bg-green-500 text-white rounded-2xl font-black uppercase tracking-widest text-sm shadow-xl active:bg-green-600">Baslat</button>
+            </div>
+        </section>
+
+        <section id="shop-page" class="page">
+            <div class="p-6 relative z-20">
+                <div class="bg-blue-50 border-2 border-blue-100 p-5 rounded-[2.5rem] flex justify-between items-center mb-6 shadow-sm text-black">
+                    <div><p class="text-[10px] uppercase font-black text-blue-500 tracking-wider">Mevcut Puanin</p><p class="text-3xl font-black text-blue-900 global-points">0</p></div>
+                    <span class="material-symbols-outlined text-4xl text-blue-500">shopping_basket</span>
+                </div>
+                <h2 class="font-bold text-lg mb-4 text-center text-slate-800 uppercase tracking-tighter">Odul Magazasi</h2>
+                <div class="grid grid-cols-2 gap-3" id="shop-items"></div>
+            </div>
+        </section>
+
+        <section id="inventory-page" class="page">
+            <div class="p-6 relative z-20">
+                <h2 class="text-xl font-bold mb-2 text-center">Kazandigim Oduller 🎒</h2>
+                <p class="text-[10px] text-center text-slate-400 mb-6 font-bold uppercase">Odulu kullanmak ve sertifika almak icin uzerine tikla</p>
+                <div id="inventory-list" class="space-y-3"></div>
+                <div id="empty-inventory" class="text-center py-20 text-slate-300">
+                    <p class="text-sm font-bold">Henüz ödülün yok.</p>
+                </div>
+            </div>
+        </section>
+
+        <div id="admin-modal">
+            <div class="bg-white w-full max-w-sm rounded-[2.5rem] p-8 shadow-2xl overflow-hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="font-black text-slate-800 uppercase tracking-tighter">Veli Kontrolü</h2>
+                    <button onclick="closeAdmin()"><span class="material-symbols-outlined">close</span></button>
+                </div>
+                
+                <div id="pass-section">
+                    <input type="password" id="admin-pass" class="w-full mb-4 p-4 bg-slate-100 rounded-2xl text-center font-bold text-slate-900 outline-none" placeholder="Şifreyi Girin">
+                    <button onclick="checkPass()" class="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold uppercase tracking-widest text-xs">Giriş Yap</button>
+                </div>
+
+                <div id="admin-actions" style="display:none;" class="space-y-4 pt-4 border-t">
+                    <div class="bg-blue-50 p-4 rounded-2xl border border-blue-100">
+                        <p class="text-[10px] font-black text-blue-600 mb-2 uppercase">Kısmi Puan Sil (Miktar Yaz)</p>
+                        <div class="flex gap-2">
+                            <input type="number" id="partial-points-input" class="w-2/3 p-3 rounded-xl border-none font-bold text-sm bg-white outline-none" placeholder="Miktar">
+                            <button onclick="removePartialPoints()" class="w-1/3 bg-blue-600 text-white rounded-xl font-bold text-[10px] uppercase">Düş</button>
+                        </div>
+                    </div>
+
+                    <button onclick="resetPointsOnly()" class="w-full py-4 bg-orange-500 text-white rounded-2xl text-[10px] font-black uppercase flex items-center justify-center gap-2">
+                        <span class="material-symbols-outlined text-sm">money_off</span> TÜM PUANLARI SIFIRLA
+                    </button>
+                    
+                    <button onclick="resetNameOnly()" class="w-full py-4 bg-indigo-500 text-white rounded-2xl text-[10px] font-black uppercase flex items-center justify-center gap-2">
+                        <span class="material-symbols-outlined text-sm">no_accounts</span> İSİM VE EMOJİYİ SİL
+                    </button>
+
+                    <button onclick="fullReset()" class="w-full py-4 bg-red-600 text-white rounded-2xl text-[10px] font-black uppercase flex items-center justify-center gap-2">
+                        <span class="material-symbols-outlined text-sm">delete_forever</span> FABRİKA AYARLARI
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="name-modal">
+            <div class="bg-white w-full max-w-sm rounded-[3rem] p-8 text-center shadow-2xl mx-4">
+                <h3 class="text-xl font-black mb-2">Hoş Geldin!</h3>
+                <input type="text" id="user-name-input" class="w-full mb-6 p-4 bg-slate-100 rounded-2xl text-center font-bold text-slate-900 outline-none" placeholder="Adın nedir?">
+                <div class="grid grid-cols-4 gap-3 mb-8" id="emoji-picker">
+                    <button onclick="pickEmoji('🌸')" class="emoji-btn text-3xl p-2 border-2 border-slate-50 rounded-2xl">🌸</button>
+                    <button onclick="pickEmoji('🐱')" class="emoji-btn text-3xl p-2 border-2 border-slate-50 rounded-2xl">🐱</button>
+                    <button onclick="pickEmoji('🦄')" class="emoji-btn text-3xl p-2 border-2 border-slate-50 rounded-2xl">🦄</button>
+                    <button onclick="pickEmoji('🎨')" class="emoji-btn text-3xl p-2 border-2 border-slate-50 rounded-2xl">🎨</button>
+                </div>
+                <button onclick="completeSetup()" class="w-full py-5 bg-blue-600 text-white rounded-[2rem] font-black uppercase tracking-widest text-sm shadow-xl active:bg-blue-700">Başlayalım!</button>
+            </div>
+        </div>
+
+        <div id="alarm-overlay">
+            <div class="bg-white w-full max-w-xs rounded-[3rem] p-8 text-center shadow-2xl">
+                <span class="material-symbols-outlined text-6xl text-red-500 mb-3">notifications_active</span>
+                <h3 class="text-xl font-black mb-1">Zaman Geldi!</h3>
+                <p id="alarm-desc" class="text-slate-600 text-sm mb-6"></p>
+                <button onclick="stopAlarm()" class="w-full py-4 bg-red-600 text-white rounded-2xl font-bold uppercase text-xs tracking-widest">Tamam</button>
+            </div>
+        </div>
+
+        <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 backdrop-blur-sm border-t border-slate-100 flex justify-around p-4 pb-8 z-[100]">
+            <button onclick="showPage('tasks-page')" class="nav-btn active flex flex-col items-center gap-1 text-blue-600" data-page="tasks-page"><span class="material-symbols-outlined">home</span><span class="text-[7px] font-bold uppercase">Gorev</span></button>
+            <button onclick="showPage('draw-page')" class="nav-btn flex flex-col items-center gap-1 text-slate-400" data-page="draw-page"><span class="material-symbols-outlined">palette</span><span class="text-[7px] font-bold uppercase">Cizim</span></button>
+            <button onclick="showPage('reminders-page')" class="nav-btn flex flex-col items-center gap-1 text-slate-400" data-page="reminders-page"><span class="material-symbols-outlined">notifications</span><span class="text-[7px] font-bold uppercase">Notlar</span></button>
+            <button onclick="showPage('timer-page')" class="nav-btn flex flex-col items-center gap-1 text-slate-400" data-page="timer-page"><span class="material-symbols-outlined">forest</span><span class="text-[7px] font-bold uppercase">Odak</span></button>
+            <button onclick="showPage('shop-page')" class="nav-btn flex flex-col items-center gap-1 text-slate-400" data-page="shop-page"><span class="material-symbols-outlined">shopping_bag</span><span class="text-[7px] font-bold uppercase">Magaza</span></button>
+            <button onclick="showPage('inventory-page')" class="nav-btn flex flex-col items-center gap-1 text-slate-400" data-page="inventory-page"><span class="material-symbols-outlined">work</span><span class="text-[7px] font-bold uppercase">Cantam</span></button>
+        </nav>
+    </div>
+
+    <audio id="sound-success" src="https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3"></audio>
+    <audio id="sound-alarm" loop src="https://assets.mixkit.co/active_storage/sfx/1004/1004-preview.mp3"></audio>
+
+    <script>
+        let currentPoints = parseInt(localStorage.getItem('can_puanlari')) || 0;
+        let userName = localStorage.getItem('user_name') || "";
+        let userEmoji = localStorage.getItem('user_emoji') || "👤";
+        let myInventory = JSON.parse(localStorage.getItem('my_inventory')) || [];
+        let myForest = JSON.parse(localStorage.getItem('my_forest')) || [];
+        let reminders = JSON.parse(localStorage.getItem('my_reminders')) || [];
+        let tempSelectedEmoji = "🌸";
+        let adminClickCount = 0;
+
+        const tasks = [
+            {t: "Matematik Testi", p: 20, i: "calculate", c: "blue"},
+            {t: "Turkce Testi", p: 20, i: "menu_book", c: "orange"},
+            {t: "Fen Bilgisi", p: 20, i: "science", c: "green"},
+            {t: "Ingilizce", p: 20, i: "translate", c: "indigo"},
+            {t: "Sosyal Bilgisi", p: 20, i: "public", c: "yellow"},
+            {t: "Kitap Okuma", p: 20, i: "auto_stories", c: "rose"},
+            {t: "Odayi Toplama", p: 10, i: "bed", c: "cyan"},
+            {t: "Dis Fircalama", p: 5, i: "dentistry", c: "sky"},
+            {t: "Hayvan Bakimi", p: 10, i: "pets", c: "emerald"}
+        ];
+
+        const shopItems = [
+            {t: "Dondurma", p: 50, i: "icecream", c: "pink"},
+            {t: "Ekran Süresi (30 DK)", p: 100, i: "smartphone", c: "indigo"},
+            {t: "Avm Gezisi", p: 300, i: "store", c: "indigo"},
+            {t: "Sinema", p: 400, i: "movie", c: "indigo"},
+            {t: "Yeni Oyuncak", p: 500, i: "toys", c: "orange"},
+            {t: "Yurtiçi Tatili", p: 5000, i: "flight_takeoff", c: "teal"},
+            {t: "Yurtdışı Tatili", p: 9000, i: "public", c: "purple"}
+        ];
+
+        window.onload = () => {
+            if (!userName) document.getElementById('name-modal').classList.add('open');
+            else renderAll();
+            setupCanvas();
+            setInterval(checkReminders, 1000);
+        };
+
+        function renderAll() { 
+            renderTasks(); renderShop(); renderInventory(); renderForest(); renderReminders(); updateUI(); 
+        }
+
+        function updateUI() { 
+            document.querySelectorAll('.global-points').forEach(e => e.innerText = currentPoints.toLocaleString()); 
+            document.getElementById('app-title').innerText = (userName || "Gorev") + " Dunyasi"; 
+            document.getElementById('user-avatar-display').innerText = userEmoji; 
+        }
+
+        function updatePoints(a) { 
+            currentPoints += a; if(currentPoints < 0) currentPoints = 0; 
+            localStorage.setItem('can_puanlari', currentPoints); updateUI(); 
+            if(a > 0) document.getElementById('sound-success').play();
+        }
+
+        function renderTasks() {
+            document.getElementById('task-list').innerHTML = tasks.map(t => `
+                <div class="flex items-center gap-3 p-4 bg-white border border-slate-100 rounded-3xl shadow-sm text-black">
+                    <div class="bg-${t.c}-100 p-2 rounded-2xl text-${t.c}-600"><span class="material-symbols-outlined text-xl">${t.i}</span></div>
+                    <div class="flex-1"><p class="text-xs font-black uppercase tracking-tight">${t.t}</p><p class="text-[10px] text-slate-400">+${t.p} Puan</p></div>
+                    <button onclick="updatePoints(${t.p})" class="bg-green-500 text-white px-5 py-2 rounded-xl font-black text-[10px] active:scale-95 transition-all">BİTTİ</button>
+                </div>
+            `).join('');
+        }
+
+        function renderShop() {
+            document.getElementById('shop-items').innerHTML = shopItems.map(i => `
+                <div class="bg-white p-4 rounded-[2.5rem] border border-slate-100 shadow-sm text-center">
+                    <div class="text-${i.c}-500 mb-2"><span class="material-symbols-outlined text-3xl">${i.i}</span></div>
+                    <p class="font-bold text-[11px] mb-1 text-black uppercase">${i.t}</p>
+                    <p class="text-blue-600 font-black text-sm mb-3">${i.p} P</p>
+                    <button onclick="buyItem(${i.p}, '${i.t}', '${i.i}', '${i.c}')" class="w-full py-2 bg-slate-900 text-white rounded-2xl font-black text-[9px] active:scale-95 transition-transform">SATIN AL</button>
+                </div>
+            `).join('');
+        }
+
+        function buyItem(p, t, icon, color) {
+            if(currentPoints >= p) {
+                if(confirm(t + " ödülünü almak istiyor musun?")) {
+                    updatePoints(-p);
+                    myInventory.unshift({ id: Date.now(), title: t, icon: icon, color: color, date: new Date().toLocaleDateString() });
+                    localStorage.setItem('my_inventory', JSON.stringify(myInventory));
+                    renderInventory();
+                }
+            } else { alert("Henüz yeterli puanın yok!"); }
+        }
+
+        // --- ÖDÜL KULLANMA VE SERTİFİKA OLUŞTURMA FONKSİYONU ---
+        function useReward(id, title) {
+            if(confirm(title + " ödülünü şimdi kullanmak ve sertifikanı almak istiyor musun?")) {
+                generateCertificate(title);
+                myInventory = myInventory.filter(item => item.id !== id);
+                localStorage.setItem('my_inventory', JSON.stringify(myInventory));
+                renderInventory();
+            }
+        }
+
+        function generateCertificate(rewardTitle) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 800; canvas.height = 600;
+
+            // Arkaplan
+            ctx.fillStyle = "#f8fafc"; ctx.fillRect(0, 0, 800, 600);
+            ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 20; ctx.strokeRect(20, 20, 760, 560);
+            ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 2; ctx.strokeRect(40, 40, 720, 520);
+
+            // Metinler
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#1e293b";
+            ctx.font = "bold 50px Arial"; ctx.fillText("BAŞARI SERTİFİKASI", 400, 150);
+            
+            ctx.font = "30px Arial"; ctx.fillText("Tebrikler", 400, 230);
+            
+            ctx.fillStyle = "#3b82f6";
+            ctx.font = "bold 60px Arial"; ctx.fillText(userName.toUpperCase(), 400, 310);
+            
+            ctx.fillStyle = "#1e293b";
+            ctx.font = "25px Arial"; ctx.fillText("Harika bir performans sergileyerek", 400, 380);
+            ctx.font = "bold 35px Arial"; ctx.fillText(rewardTitle.toUpperCase(), 400, 430);
+            ctx.font = "25px Arial"; ctx.fillText("ödülünü kazanmaya hak kazanmıştır!", 400, 470);
+
+            ctx.font = "20px Arial"; ctx.fillText("Tarih: " + new Date().toLocaleDateString(), 400, 530);
+
+            // İndir
+            const link = document.createElement('a');
+            link.download = `Sertifika_${rewardTitle}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+            alert("Tebrikler! Sertifikan hazırlandı ve indirildi.");
+        }
+
+        function renderInventory() {
+            const list = document.getElementById('inventory-list');
+            const empty = document.getElementById('empty-inventory');
+            if(myInventory.length === 0) { empty.style.display = 'block'; list.innerHTML = ''; return; }
+            empty.style.display = 'none';
+            list.innerHTML = myInventory.map(item => `
+                <div onclick="useReward(${item.id}, '${item.title}')" class="p-4 bg-white border border-slate-100 rounded-3xl flex items-center gap-4 text-black cursor-pointer active:scale-95 transition-transform shadow-sm">
+                    <div class="bg-${item.color}-100 p-3 rounded-2xl text-${item.color}-600"><span class="material-symbols-outlined">${item.icon}</span></div>
+                    <div class="flex-1"><p class="font-black text-xs uppercase">${item.title}</p><p class="text-[9px] text-slate-400">${item.date}</p></div>
+                    <span class="material-symbols-outlined text-blue-500">workspace_premium</span>
+                </div>
+            `).join('');
+        }
+
+        function initAdminCounter() { adminClickCount++; if(adminClickCount >= 3) { document.getElementById('admin-modal').classList.add('open'); adminClickCount = 0; } setTimeout(() => adminClickCount = 0, 2000); }
+        function checkPass() { if(document.getElementById('admin-pass').value === '8532') { document.getElementById('pass-section').style.display = 'none'; document.getElementById('admin-actions').style.display = 'block'; } else { alert("Şifre Yanlış!"); } }
+        function removePartialPoints() {
+            const input = document.getElementById('partial-points-input'); const val = parseInt(input.value);
+            if(!val || val <= 0) return alert("Miktar girin!");
+            if(confirm(val + " puan silinsin mi?")) { updatePoints(-val); input.value = ''; alert("Puan düşüldü."); closeAdmin(); }
+        }
+        function resetPointsOnly() { if(confirm("Tüm puanlar sıfırlansın mı?")) { currentPoints = 0; localStorage.setItem('can_puanlari', 0); updateUI(); closeAdmin(); } }
+        function resetNameOnly() { if(confirm("İsim silinsin mi?")) { localStorage.removeItem('user_name'); location.reload(); } }
+        function fullReset() { if(confirm("Her şey silinsin mi?")) { localStorage.clear(); location.reload(); } }
+        function closeAdmin() { document.getElementById('admin-modal').classList.remove('open'); document.getElementById('admin-actions').style.display = 'none'; document.getElementById('pass-section').style.display = 'block'; document.getElementById('admin-pass').value = ''; }
+
+        function addReminder() { const title = document.getElementById('rem-title').value.trim(); const date = document.getElementById('rem-date').value; const time = document.getElementById('rem-time').value; if(!title || !date || !time) return; reminders.push({ id: Date.now(), title, date, time, active: true }); localStorage.setItem('my_reminders', JSON.stringify(reminders)); document.getElementById('rem-title').value = ''; renderReminders(); }
+        function renderReminders() { const list = document.getElementById('reminders-list'); const activeRems = reminders.filter(r => r.active); list.innerHTML = activeRems.map(r => `<div class="p-3 bg-white border rounded-xl flex justify-between items-center mb-2"><div class="flex-1"><p class="text-[11px] font-bold">${r.title}</p><p class="text-[9px] text-slate-400">${r.date} - ${r.time}</p></div><button onclick="deleteReminder(${r.id})" class="text-red-500 text-[10px]">SİL</button></div>`).join(''); }
+        function deleteReminder(id) { reminders = reminders.filter(r => r.id !== id); localStorage.setItem('my_reminders', JSON.stringify(reminders)); renderReminders(); }
+        function checkReminders() { const now = new Date(); const d = now.toISOString().split('T')[0]; const t = now.toTimeString().slice(0, 5); reminders.forEach(r => { if(r.active && r.date === d && r.time === t) { document.getElementById('sound-alarm').play(); document.getElementById('alarm-desc').innerText = r.title; document.getElementById('alarm-overlay').classList.add('open'); r.active = false; localStorage.setItem('my_reminders', JSON.stringify(reminders)); renderReminders(); } }); }
+        function stopAlarm() { document.getElementById('sound-alarm').pause(); document.getElementById('sound-alarm').currentTime = 0; document.getElementById('alarm-overlay').classList.remove('open'); }
+
+        let sDur = 1800, tRem = 1800, timerInt = null, isR = false, sFr = "🍒";
+        function selectTree(s, f) { if(isR) return; sDur = s; tRem = s; sFr = f; updateTimerDisplay(); document.querySelectorAll('.tree-btn').forEach(b=>b.classList.remove('selected')); document.getElementById('t-'+s).classList.add('selected'); }
+        function updateTimerDisplay() { const m = Math.floor(tRem/60), s = tRem%60; document.getElementById('timer-display').innerText = `${m}:${s.toString().padStart(2,'0')}`; document.getElementById('tree-visual').style.transform = `scale(${1 + (sDur-tRem)/sDur})`; }
+        function toggleTimer() { if(isR) { clearInterval(timerInt); isR = false; document.getElementById('timer-start').innerText = "Devam Et"; } else { isR = true; document.getElementById('timer-start').innerText = "Durdur"; timerInt = setInterval(() => { tRem--; updateTimerDisplay(); if(tRem <= 0) finishTimer(); }, 1000); } }
+        function finishTimer() { clearInterval(timerInt); isR = false; tRem = sDur; updateTimerDisplay(); myForest.push({ id: Date.now(), fruit: sFr }); localStorage.setItem('my_forest', JSON.stringify(myForest)); renderForest(); updatePoints(Math.floor(sDur/60)); alert("Odaklanma bitti!"); }
+        function renderForest() { const cont = document.getElementById('forest-bg'); cont.innerHTML = ''; myForest.slice(-30).forEach(t => { const s = document.createElement('span'); s.className = 'planted-tree'; s.innerText = t.fruit + '🌳'; cont.appendChild(s); }); }
+
+        const dCanvas = document.getElementById('draw-canvas'); const dCtx = dCanvas.getContext('2d'); let painting = false; let sCol = "#000";
+        function setupCanvas() { const cont = dCanvas.parentElement; dCanvas.width = cont.offsetWidth; dCanvas.height = cont.offsetHeight; dCtx.lineJoin = 'round'; dCtx.lineCap = 'round'; dCtx.lineWidth = 5; clearCanvas(); }
+        function dDraw(e) { if (!painting) return; const r = dCanvas.getBoundingClientRect(); const x = (e.clientX || (e.touches && e.touches[0].clientX)) - r.left; const y = (e.clientY || (e.touches && e.touches[0].clientY)) - r.top; dCtx.strokeStyle = sCol; dCtx.lineTo(x, y); dCtx.stroke(); dCtx.beginPath(); dCtx.moveTo(x, y); }
+        dCanvas.addEventListener('mousedown', () => painting = true); dCanvas.addEventListener('mouseup', () => { painting = false; dCtx.beginPath(); }); dCanvas.addEventListener('mousemove', dDraw);
+        dCanvas.addEventListener('touchstart', (e) => { e.preventDefault(); painting = true; }); dCanvas.addEventListener('touchend', () => { painting = false; dCtx.beginPath(); }); dCanvas.addEventListener('touchmove', (e) => { e.preventDefault(); dDraw(e); });
+        function setStroke(c) { sCol = c; } function clearCanvas() { dCtx.fillStyle = "white"; dCtx.fillRect(0, 0, dCanvas.width, dCanvas.height); }
+        function saveDrawing() { const l = document.createElement('a'); l.download = `Cizim.png`; l.href = dCanvas.toDataURL(); l.click(); }
+
+        function pickEmoji(e) { tempSelectedEmoji = e; document.querySelectorAll('.emoji-btn').forEach(b => b.classList.toggle('selected', b.innerText === e)); }
+        function completeSetup() { const n = document.getElementById('user-name-input').value.trim(); if(!n) return; localStorage.setItem('user_name', n); localStorage.setItem('user_emoji', tempSelectedEmoji); userName = n; userEmoji = tempSelectedEmoji; document.getElementById('name-modal').classList.remove('open'); renderAll(); }
+        function showPage(p) { document.querySelectorAll('.page').forEach(pg => pg.classList.remove('active')); document.getElementById(p).classList.add('active'); document.querySelectorAll('.nav-btn').forEach(b => { const isActive = b.dataset.page === p; b.classList.toggle('text-blue-600', isActive); b.classList.toggle('text-slate-400', !isActive); }); if(p === 'draw-page') setTimeout(setupCanvas, 50); }
+    </script>
+</body>
+</html>
